@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procurement Price Predictor</title>
+<meta name="claude:search" content="A plain-language explainer of a machine-learning exercise that predicts construction contract award values from public tender notices. It walks through data checks, feature preparation, model training and validation, and the final predictions, each with a diagram or chart. Styled like a yellow construction-site signboard with a pipeline diagram at the top.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work explainer for a student and their reader: plain words, exact numbers, calm
+   IDEA a construction-site signboard (Bauschild) for the project: yellow board, road-sign lettering, numbered stations
+   PICTURE the pipeline as one route: data files -> check -> translate -> train and test -> predict -> predictions.csv
+   COLOUR concrete ground, charcoal ink, safety yellow as the dominant field, signal red for problems
+   TYPE Barlow Semi Condensed 700 (road-sign style) + Barlow
+   LAYOUT yellow board full width with title, key figures and the pipeline; then one band per step, text beside its drawing; stacks below 760px */
+:root{color-scheme:light dark;--bg:light-dark(#eeece8,#15161a);--panel:light-dark(#ffffff,#1f2126);--ink:light-dark(#17181b,#ecebe7);--mute:light-dark(#5d5f66,#a3a5ad);--rule:light-dark(#d6d3cc,#34363d);--yel:#ffc21a;--yel2:light-dark(#fff1c2,#3a3115);--red:light-dark(#c8261c,#ff6b5e);--dark:light-dark(#2b2d33,#c9cad0)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:clamp(34px,5.4vw,54px)}
+h2{font-size:clamp(28px,3.6vw,38px);margin-bottom:14px}
+h3{font-size:21px;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.board{background:var(--yel);color:#141414;border-bottom:10px solid transparent;border-image:repeating-linear-gradient(-45deg,#141414 0 14px,var(--yel) 14px 28px) 10}
+.board p{color:#141414}
+.lede{font-size:19px;max-width:60ch;margin-top:14px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin:22px 0 8px}
+.fig-n{background:#141414;color:#fff;padding:12px 14px;border-radius:4px}
+.fig-n b{display:block;font:700 clamp(28px,3.4vw,38px)/1 "Barlow Semi Condensed",sans-serif;color:var(--yel)}
+.fig-n span{font-size:14px;color:#e8e8e8}
+.route{margin-top:18px;overflow-x:auto}
+.route svg{display:block;min-width:720px;width:100%;height:auto}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav.steps .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+nav.steps a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;padding:10px 12px;border-radius:4px}
+nav.steps a:hover,nav.steps a:focus-visible{background:var(--yel);color:#141414;outline:none}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.tag{display:inline-block;font:700 15px/1 "Barlow Semi Condensed",sans-serif;background:var(--yel);color:#141414;padding:6px 10px;border-radius:3px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.dia{overflow-x:auto}
+.dia svg{display:block;width:100%;height:auto;min-width:520px;color:var(--ink)}
+.chart{position:relative;height:300px}
+.chart>svg{position:absolute;inset:0;width:100%;height:100%;color:var(--ink)}
+svg text{font-family:Barlow,sans-serif}
+.chart svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.ok{color:light-dark(#1b6b3a,#6fd29a);font-weight:600;white-space:nowrap}
+.warn{color:var(--red);font-weight:600}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.row .bar{height:22px;background:color-mix(in srgb,var(--ink) 10%,transparent);border-radius:3px;overflow:hidden}
+.row .bar i{display:block;height:100%;background:var(--dark)}
+.row.hot .bar i{background:var(--yel)}
+.row.base .bar i{background:var(--red)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.hot{font-weight:600}
+.scale{position:relative;height:46px;margin:34px 0 30px;border-radius:4px;overflow:visible;display:flex}
+.scale div{height:100%}
+.mk{position:absolute;top:-28px;transform:translateX(-50%);font-size:13px;font-weight:600;white-space:nowrap}
+.mk::after{content:"";position:absolute;left:50%;top:22px;height:52px;border-left:2px solid currentColor}
+.ticks{position:relative;height:18px;font-size:13px;color:var(--mute)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+ul.check{list-style:none;padding:0;margin:0}
+ul.check li{padding:8px 0 8px 30px;border-bottom:1px solid var(--rule);position:relative}
+ul.check li::before{content:"";position:absolute;left:4px;top:14px;width:14px;height:8px;border-left:3px solid var(--ink);border-bottom:3px solid var(--ink);transform:rotate(-45deg)}
+ul.todo li::before{width:12px;height:12px;border:2px solid var(--ink);transform:none;top:13px}
+.alt{background:var(--panel);border-block:1px solid var(--rule)}
+dl.gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px;margin:0}
+dl.gl div{border-top:3px solid var(--yel);padding-top:8px}
+dt{font-weight:600}
+dd{margin:4px 0 0;color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:6px 5px}.row{grid-template-columns:7.5em minmax(0,1fr) 4.8em;font-size:14px}}
+</style>
+</head>
+<body>
+
+<header class="band board">
+<div class="wrap">
+<h1>Predicting construction contract prices from tender notices</h1>
+<p class="lede">How the Exercise 2 solution turns 10,775 past German construction tenders into a model that guesses the awarded price of 5,000 new ones, step by step and in plain words.</p>
+<div class="figs">
+<div class="fig-n"><b>0.364</b><span>practice-exam error (RMSLE) of the chosen model</span></div>
+<div class="fig-n"><b>2.61</b><span>error of "always guess the typical price"</span></div>
+<div class="fig-n"><b>0.80</b><span>full prediction marks at or below this</span></div>
+<div class="fig-n"><b>5,000</b><span>test prices predicted, rounded to cents</span></div>
+</div>
+<figure class="route">
+<svg viewBox="0 0 1100 230" role="img" aria-label="Pipeline: three data files pass through four steps, checking, translating to numbers, training and testing, and predicting, ending in predictions.csv">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#141414"/></marker></defs>
+<g font-size="14" fill="#141414">
+<g transform="translate(14,40)">
+<rect width="88" height="34" rx="3" fill="#fff" stroke="#141414" stroke-width="2"/><text x="44" y="22" text-anchor="middle">tenders</text>
+<rect y="42" width="88" height="34" rx="3" fill="#fff" stroke="#141414" stroke-width="2"/><text x="44" y="64" text-anchor="middle">prices</text>
+<rect y="84" width="88" height="34" rx="3" fill="#141414"/><text x="44" y="106" text-anchor="middle" fill="#fff">test</text>
+<text x="44" y="146" text-anchor="middle" font-size="13">3 data files</text>
+</g>
+<g id="st">
+<g transform="translate(170,62)">
+<rect width="170" height="106" rx="6" fill="#141414"/>
+<circle cx="30" cy="30" r="15" fill="#ffc21a"/><text x="30" y="36" text-anchor="middle" font-weight="700" font-size="17" fill="#141414">1</text>
+<text x="56" y="36" fill="#fff" font-weight="600" font-size="16">Check</text>
+<text x="16" y="70" fill="#e5e5e5" font-size="13">IDs, gaps, outliers</text>
+<text x="16" y="90" fill="#e5e5e5" font-size="13">quality_report.json</text>
+</g>
+<g transform="translate(380,62)">
+<rect width="170" height="106" rx="6" fill="#141414"/>
+<circle cx="30" cy="30" r="15" fill="#ffc21a"/><text x="30" y="36" text-anchor="middle" font-weight="700" font-size="17" fill="#141414">2</text>
+<text x="56" y="36" fill="#fff" font-weight="600" font-size="16">Translate</text>
+<text x="16" y="70" fill="#e5e5e5" font-size="13">words, dates to numbers</text>
+<text x="16" y="90" fill="#e5e5e5" font-size="13">67 numbers per tender</text>
+</g>
+<g transform="translate(590,62)">
+<rect width="170" height="106" rx="6" fill="#141414"/>
+<circle cx="30" cy="30" r="15" fill="#ffc21a"/><text x="30" y="36" text-anchor="middle" font-weight="700" font-size="17" fill="#141414">3</text>
+<text x="56" y="36" fill="#fff" font-weight="600" font-size="16">Train and test</text>
+<text x="16" y="70" fill="#e5e5e5" font-size="13">baseline + 4 models</text>
+<text x="16" y="90" fill="#e5e5e5" font-size="13">validation_metrics.json</text>
+</g>
+<g transform="translate(800,62)">
+<rect width="170" height="106" rx="6" fill="#141414"/>
+<circle cx="30" cy="30" r="15" fill="#ffc21a"/><text x="30" y="36" text-anchor="middle" font-weight="700" font-size="17" fill="#141414">4</text>
+<text x="56" y="36" fill="#fff" font-weight="600" font-size="16">Predict</text>
+<text x="16" y="70" fill="#e5e5e5" font-size="13">retrain on all, then guess</text>
+<text x="16" y="90" fill="#e5e5e5" font-size="13">5,000 prices</text>
+</g>
+</g>
+<g stroke="#141414" stroke-width="2.5" marker-end="url(#ar)">
+<line x1="104" y1="115" x2="166" y2="115"/><line x1="342" y1="115" x2="376" y2="115"/><line x1="552" y1="115" x2="586" y2="115"/><line x1="762" y1="115" x2="796" y2="115"/><line x1="972" y1="115" x2="1004" y2="115"/>
+</g>
+<g transform="translate(1008,92)">
+<path d="M0 0H62L78 16V48H0Z" fill="#fff" stroke="#141414" stroke-width="2"/><path d="M62 0V16H78" fill="none" stroke="#141414" stroke-width="2"/>
+<text x="39" y="36" text-anchor="middle" font-size="13" font-weight="600">.csv</text>
+<text x="39" y="72" text-anchor="middle" font-size="13">predictions</text>
+</g>
+<text x="550" y="206" text-anchor="middle" font-size="13">Everything runs from one file, solution.py, in about 12 seconds on Python 3.11.</text>
+</g>
+</svg>
+</figure>
+</div>
+</header>
+
+<nav class="steps" aria-label="Sections"><div class="wrap">
+<a href="#job">The job</a><a href="#check">1 Check</a><a href="#translate">2 Translate</a><a href="#train">3 Train and test</a><a href="#predict">4 Predict</a><a href="#mae">Lower MAE?</a><a href="#words">Key words</a><a href="#status">Status</a>
+</div></nav>
+
+<section class="band" id="job"><div class="wrap two">
+<div>
+<span class="tag">The job</span>
+<h2>Guess what a construction contract will finally cost, from the tender alone</h2>
+<p>When a German public body needs building work, it publishes a <b>tender</b>: what it wants built, where, by when, and what a bidder must prove (staff, yearly turnover, ISO certificates). Later the contract is <b>awarded</b> and its price is published.</p>
+<p>We get 10,775 tenders from 2025 <i>with</i> their award prices, and 5,000 tenders from 2026 <i>without</i>. The model studies the first group and has to guess the prices of the second. The teacher keeps the real answers and grades the guesses.</p>
+<p class="note">Some tender details in this teaching dataset were made up using the real price, so they predict it unusually well. The assignment says this openly; it is why the scores are better than a real-world system could expect.</p>
+</div>
+<figure class="panel dia">
+<svg viewBox="0 0 560 250" role="img" aria-label="A tender's details go into the model, which outputs a price guess">
+<defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="2">
+<rect x="10" y="20" width="190" height="210" rx="4"/>
+<line x1="10" y1="56" x2="200" y2="56"/>
+</g>
+<g fill="currentColor" font-size="13">
+<text x="24" y="44" font-weight="600" font-size="15">Tender notice</text>
+<text x="24" y="80">type of work: road bridge</text>
+<text x="24" y="102">region: Bavaria</text>
+<text x="24" y="124">buyer: state roads office</text>
+<text x="24" y="146">lots: 3</text>
+<text x="24" y="168">min. turnover: EUR 5M</text>
+<text x="24" y="190">duration: 420 days</text>
+<text x="24" y="212">ISO certificates: 4</text>
+</g>
+<line x1="206" y1="125" x2="262" y2="125" stroke="currentColor" stroke-width="2" marker-end="url(#a2)"/>
+<text x="234" y="114" text-anchor="middle" font-size="12" fill="currentColor">read</text>
+<rect x="268" y="78" width="120" height="94" rx="6" fill="#ffc21a"/>
+<text x="328" y="120" text-anchor="middle" font-size="16" font-weight="700" fill="#141414">model</text>
+<text x="328" y="140" text-anchor="middle" font-size="12" fill="#141414">learned patterns</text>
+<line x1="392" y1="125" x2="436" y2="125" stroke="currentColor" stroke-width="2" marker-end="url(#a2)"/>
+<text x="414" y="114" text-anchor="middle" font-size="12" fill="currentColor">guess</text>
+<path d="M442 96H530L550 125L530 154H442Z" fill="none" stroke="currentColor" stroke-width="2"/>
+<circle cx="532" cy="125" r="4" fill="currentColor"/>
+<text x="488" y="122" text-anchor="middle" font-size="13" fill="currentColor">predicted</text>
+<text x="488" y="140" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">price</text>
+</svg>
+<figcaption>One row of data is one tender lot; the model reads its details and outputs a euro amount. The example values are illustrative.</figcaption>
+</figure>
+</div></section>
+
+<section class="band alt" id="check"><div class="wrap">
+<span class="tag">Step 1 · Check the data</span>
+<h2>Before predicting anything, make sure the data can be trusted</h2>
+<div class="two">
+<div>
+<p>Three spreadsheets arrive. The tender details and the prices are kept in separate files and must be matched up by an ID called <code>record_id</code>, like matching receipts to orders by number. The test file has no prices.</p>
+<table>
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Rows: tenders / prices / test</td><td class="n">10,775 / 10,775 / 5,000</td></tr>
+<tr><td>Duplicate IDs in any file</td><td><span class="ok">0</span></td></tr>
+<tr><td>Every tender has exactly one price</td><td><span class="ok">yes</span></td></tr>
+<tr><td>Tenders appearing in both train and test</td><td><span class="ok">0</span></td></tr>
+<tr><td>Procedures appearing in both train and test</td><td><span class="ok">0</span></td></tr>
+<tr><td>Region code missing</td><td class="n">19.4% train · 17.3% test</td></tr>
+<tr><td>Deadline missing</td><td class="n">1.1% train · 2.6% test</td></tr>
+</tbody>
+</table>
+<p class="note" style="margin-top:10px">All of this is written by code into <code>quality_report.json</code>, which the grader recalculates. Wrong numbers there would cost every point, so each value was checked twice.</p>
+</div>
+<figure class="panel dia">
+<svg viewBox="0 0 560 270" role="img" aria-label="Tenders and prices are joined one-to-one on record_id; the test file shares no IDs or procedures with training">
+<defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="2">
+<rect x="10" y="20" width="170" height="96" rx="4"/><rect x="10" y="150" width="170" height="96" rx="4"/>
+<rect x="380" y="85" width="170" height="96" rx="4"/>
+</g>
+<g fill="currentColor" font-size="13">
+<text x="24" y="44" font-weight="600" font-size="15">tenders_train</text><text x="24" y="68">10,775 rows</text><text x="24" y="90">details, no price</text>
+<text x="24" y="174" font-weight="600" font-size="15">awards_train</text><text x="24" y="198">10,775 rows</text><text x="24" y="220">record_id + price</text>
+<text x="394" y="109" font-weight="600" font-size="15">tenders_test</text><text x="394" y="133">5,000 rows</text><text x="394" y="155">details, price hidden</text>
+</g>
+<path d="M180 68C240 68 240 198 180 198" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="232" y="128" font-size="13" fill="currentColor" font-weight="600">join on</text>
+<text x="232" y="146" font-size="13" fill="currentColor" font-weight="600">record_id</text>
+<text x="232" y="164" font-size="12" fill="currentColor">1 to 1</text>
+<line x1="300" y1="133" x2="374" y2="133" stroke="var(--red)" stroke-width="2.5"/>
+<line x1="326" y1="120" x2="348" y2="146" stroke="var(--red)" stroke-width="2.5"/><line x1="348" y1="120" x2="326" y2="146" stroke="var(--red)" stroke-width="2.5"/>
+<text x="337" y="176" text-anchor="middle" font-size="12" fill="var(--red)" font-weight="600">0 shared</text>
+<text x="337" y="192" text-anchor="middle" font-size="12" fill="var(--red)">IDs or procedures</text>
+</svg>
+<figcaption>Training files fit together exactly; the test file is fully separate, so no answer can leak across.</figcaption>
+</figure>
+</div>
+
+<h3>What the prices look like</h3>
+<div class="two">
+<figure class="panel">
+<div class="chart"><svg id="hist" role="img" aria-label="Histogram of award prices on a log scale: most between 10 thousand and 10 million euros, with a separate spike at 1 euro"></svg></div>
+<figcaption>Number of contracts at each price, on a "times 10" scale. Each step right is ten times more expensive. Most awards sit between EUR 10k and EUR 10M; 274 sit at about EUR 1.</figcaption>
+</figure>
+<div>
+<table>
+<thead><tr><th>Price statistic</th><th class="n">EUR</th></tr></thead>
+<tbody>
+<tr><td>Smallest</td><td class="n">1</td></tr>
+<tr><td>Median (typical)</td><td class="n">246,580</td></tr>
+<tr><td>Mean (average)</td><td class="n">1,044,641</td></tr>
+<tr><td>90th percentile</td><td class="n">1,669,273</td></tr>
+<tr><td>95th percentile</td><td class="n">3,133,705</td></tr>
+<tr><td>99th percentile</td><td class="n">9,480,398</td></tr>
+<tr><td>Largest</td><td class="n">712,689,493</td></tr>
+</tbody>
+</table>
+<p style="margin-top:12px">The average is four times the median because a few giant contracts pull it up. Two unusual groups:</p>
+<p><b class="warn">272 prices of exactly EUR 1.</b> Almost certainly placeholders, not real prices. They are not random: every price of EUR 1,000 or less belongs to a tender with the lowest turnover requirement in the data (EUR 10,000). 179 test tenders have that too, so these rows were <b>kept</b> for the model to learn the pattern.</p>
+<p><b>8 contracts above EUR 100 million</b> (largest EUR 713M: roads, bridges, waterways). Their details fit huge projects (5 to 8 lots, 2 to 3 years, very high turnover requirements), so they are real and were <b>kept</b> too.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="translate"><div class="wrap">
+<span class="tag">Step 2 · Translate</span>
+<h2>Turn every tender into a row of 67 numbers the model can read</h2>
+<div class="two">
+<div>
+<p>A model cannot read "Stadt Bremen" or "2025-07-29". A translator turns each tender into numbers: it drops what is useless, reshapes what is awkward, and invents new, more telling clues from the existing columns.</p>
+<h3>Thrown away</h3>
+<p>The two ID columns (forbidden as clues), the country (always Germany), and company cars and company headquarters region (nothing to do with a contract's size, and no pattern in the data).</p>
+<h3>Reshaped</h3>
+<p>Big money and size numbers go on a "times 10" scale so giants do not drown out everything else. Blanks are filled with a typical value and flagged. Categories like "open" or "restricted" become yes/no columns.</p>
+</div>
+<figure class="panel dia">
+<svg viewBox="0 0 560 300" role="img" aria-label="Raw columns split into dropped, reshaped and new clues, which together form 67 numbers per tender">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="10" y="100" width="130" height="100" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+<text x="75" y="140" text-anchor="middle" font-size="15" font-weight="600" fill="currentColor">24 raw</text>
+<text x="75" y="160" text-anchor="middle" font-size="15" font-weight="600" fill="currentColor">columns</text>
+<g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#a4)">
+<path d="M140 120C190 120 190 50 236 50"/><path d="M140 150H236"/><path d="M140 180C190 180 190 250 236 250"/>
+</g>
+<g font-size="13" fill="currentColor">
+<rect x="240" y="22" width="150" height="56" rx="4" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="254" y="45" font-weight="600" fill="var(--red)">dropped</text><text x="254" y="65">IDs, country, cars, HQ</text>
+<rect x="240" y="122" width="150" height="56" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+<text x="254" y="145" font-weight="600">reshaped</text><text x="254" y="165">log scale, fill, yes/no</text>
+<rect x="240" y="222" width="150" height="56" rx="4" fill="#ffc21a"/>
+<text x="254" y="245" font-weight="600" fill="#141414">13 new clues</text><text x="254" y="265" fill="#141414">built from the columns</text>
+</g>
+<g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#a4)"><path d="M392 150H446"/><path d="M392 250C420 250 420 172 446 172"/></g>
+<g transform="translate(452,96)">
+<rect width="98" height="110" rx="4" fill="currentColor"/>
+<g fill="var(--bg)"><rect x="10" y="12" width="78" height="10"/><rect x="10" y="30" width="78" height="10"/><rect x="10" y="48" width="78" height="10"/><rect x="10" y="66" width="78" height="10"/><rect x="10" y="84" width="78" height="10"/></g>
+</g>
+<text x="501" y="226" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">67 numbers</text>
+<text x="501" y="244" text-anchor="middle" font-size="13" fill="currentColor">per tender</text>
+</svg>
+<figcaption>The assignment asks for at least two new clues; thirteen were built.</figcaption>
+</figure>
+</div>
+
+<h3>The new clues</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>Clue</th><th>How it is made</th><th>Why it might help</th></tr></thead>
+<tbody>
+<tr><td>Days to deadline</td><td>deadline minus publication date</td><td>Bigger jobs may give bidders longer</td></tr>
+<tr><td>Month published</td><td>from the publication date</td><td>Seasonal patterns in tendering</td></tr>
+<tr><td>Type of construction</td><td>first 3 digits of the CPV work code</td><td>Roads, buildings and installations cost differently</td></tr>
+<tr><td>Code detail</td><td>how specific the CPV code is</td><td>Generic vs. narrowly defined work</td></tr>
+<tr><td>Region</td><td>first 3 characters of the NUTS code (federal state)</td><td>Regional price levels</td></tr>
+<tr><td>Buyer type</td><td>keywords in the buyer's name: city, district, state, federal, hospital, university...</td><td>Federal buyers' typical award is about 3 times a city's</td></tr>
+<tr><td>ISO count</td><td>number of required ISO certificates</td><td>Stricter requirements suggest bigger jobs</td></tr>
+<tr><td>Turnover per employee / per day / per lot</td><td>minimum turnover divided by each</td><td>Size of the job relative to its length and split</td></tr>
+<tr><td>Framework agreement</td><td>from the framework field</td><td>Frameworks are priced differently</td></tr>
+<tr><td>EUR 1 warning flag</td><td>turnover at the lowest level seen in the study set</td><td>Marks where the placeholder prices cluster</td></tr>
+<tr><td>Buyer frequency</td><td>how often the buyer appears in the study set</td><td>Regular buyers vs. one-off buyers</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note" style="margin-top:8px">On top of these 13, simple yes/no flags mark a deadline before the publication date (24 tenders), a missing deadline and a missing region, so nothing odd is silently hidden.</p>
+
+<h3>The no-cheating rule</h3>
+<div class="two">
+<div>
+<p>Some steps <i>learn</i> from data: the typical value used to fill blanks, the list of known categories, the lowest turnover, how often each buyer appears. If they learned from the practice exam or the test, the model would quietly peek at the answers' neighbourhood.</p>
+<p>So the translator learns <b>only from the study set</b>, then is frozen and applied unchanged everywhere else. A test confirmed the frozen translator is byte-for-byte identical before and after it processes the other data.</p>
+</div>
+<figure class="panel dia">
+<svg viewBox="0 0 560 220" role="img" aria-label="The translator learns from the study set only and is applied unchanged to the practice exam and the test">
+<defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect x="10" y="80" width="130" height="60" rx="4" fill="currentColor"/>
+<text x="75" y="107" text-anchor="middle" font-size="14" font-weight="600" fill="var(--bg)">study set</text>
+<text x="75" y="126" text-anchor="middle" font-size="12" fill="var(--bg)">8,679 tenders</text>
+<line x1="142" y1="110" x2="206" y2="110" stroke="currentColor" stroke-width="2" marker-end="url(#a5)"/>
+<text x="174" y="100" text-anchor="middle" font-size="12" fill="currentColor">learns</text>
+<rect x="212" y="70" width="130" height="80" rx="6" fill="#ffc21a"/>
+<text x="277" y="106" text-anchor="middle" font-size="15" font-weight="700" fill="#141414">translator</text>
+<text x="277" y="126" text-anchor="middle" font-size="12" fill="#141414">then frozen</text>
+<g stroke="currentColor" stroke-width="2" fill="none" marker-end="url(#a5)"><path d="M344 96C380 96 380 46 412 46"/><path d="M344 124C380 124 380 174 412 174"/></g>
+<text x="372" y="112" font-size="12" fill="currentColor" text-anchor="middle">applies</text>
+<g fill="none" stroke="currentColor" stroke-width="2"><rect x="418" y="18" width="132" height="56" rx="4"/><rect x="418" y="146" width="132" height="56" rx="4"/></g>
+<text x="484" y="42" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">practice exam</text>
+<text x="484" y="62" text-anchor="middle" font-size="12" fill="currentColor">2,096 tenders</text>
+<text x="484" y="170" text-anchor="middle" font-size="14" font-weight="600" fill="currentColor">test</text>
+<text x="484" y="190" text-anchor="middle" font-size="12" fill="currentColor">5,000 tenders</text>
+</svg>
+<figcaption>Information flows one way only: from the study set into the translator, never back from the other sets.</figcaption>
+</figure>
+</div>
+</div></section>
+
+<section class="band alt" id="train"><div class="wrap">
+<span class="tag">Step 3 · Train and test</span>
+<h2>Hold back the newest tenders as a practice exam, then let five models compete</h2>
+<div class="two">
+<div>
+<p>Testing a model on tenders it already studied would flatter it. So the 2025 data is split by date: the older <b>8,679 tenders</b> (procedures starting January to 1 August) are the <b>study set</b>, the newest <b>2,096</b> (1 August to November) are the <b>practice exam</b>. Learning from the past and being tested on the future mirrors the real task of predicting 2026.</p>
+<p><b>Procedures stay together.</b> One procedure can contain several near-identical lots. If some were studied and others examined, that would be like seeing exam questions in advance. Every procedure therefore sits wholly on one side; the code counts the overlap (0) and stops if it is ever not zero.</p>
+</div>
+<figure class="panel">
+<div class="chart" style="height:280px"><svg id="split" role="img" aria-label="Tenders per month in 2025: January to July in the study set, August to November in the practice exam"></svg></div>
+<figcaption>Tenders per month, by when their procedure started. The split falls on 1 August; 39 August tenders landed in the study set because their procedures share the cut-off date and were split by ID.</figcaption>
+</figure>
+</div>
+
+<h3>The competitors</h3>
+<div class="two">
+<div>
+<p><b>Baseline:</b> always guess the study set's typical price, EUR 249,603. Any real model must beat this.</p>
+<p><b>Ridge regression</b> draws the best straight-line relationship. <b>Random forest</b> averages 300 decision trees ("if turnover is above X and lots above 2, then..."). <b>Extra trees</b> does the same with more randomly placed splits, which often steadies the average. <b>Gradient boosting</b> builds trees one after another, each fixing the last one's mistakes.</p>
+<p>All models predict the price on the "times 10" (log) scale, so missing EUR 100k vs 200k counts the same as EUR 1M vs 2M. That is exactly how the grade is calculated.</p>
+</div>
+<div class="panel">
+<div class="row" style="font-size:13px;color:var(--mute)"><span>Model</span><span>Error on the practice exam (RMSLE, lower is better)</span><span class="v">RMSLE</span></div>
+<div class="rows" id="models" style="margin-top:8px"></div>
+<div class="scroll" style="margin-top:16px">
+<table>
+<thead><tr><th>Model</th><th class="n">Average miss (MAE)</th></tr></thead>
+<tbody id="maetab"></tbody>
+</table>
+</div>
+<p class="note" style="margin-top:8px">The code picks the lowest RMSLE automatically: extra trees. It and random forest are practically tied.</p>
+</div>
+</div>
+
+<h3>Where 0.364 lands on the grading scale</h3>
+<div class="panel">
+<div class="scale" id="scale"></div>
+<div class="ticks" id="ticks"></div>
+<p style="margin-top:14px">The grade uses the hidden 2026 prices, not this practice exam, so the real score may be somewhat worse. There is plenty of room: full marks continue up to 0.80.</p>
+<p><b>Where the model still misses:</b> the EUR 1 placeholders. On normal contracts its error is 0.21; on prices of EUR 1,000 or less it is 1.41. Most of the remaining error comes from that small group.</p>
+</div>
+</div></section>
+
+<section class="band" id="predict"><div class="wrap two">
+<div>
+<span class="tag">Step 4 · Predict</span>
+<h2>Retrain the winner on everything, then price the 5,000 test tenders</h2>
+<p>Once extra trees has won, the practice exam has done its job. The model is retrained on all 10,775 tenders (more examples, better model) and then predicts every test tender. Prices are rounded to cents and saved as <code>predictions.csv</code>.</p>
+<p>The median predicted test price is EUR 277,264, close to the training median, and 173 test tenders get a prediction of EUR 1,000 or less, close to the 179 test tenders at the lowest turnover level.</p>
+</div>
+<div class="panel">
+<h3 style="margin-top:0">Safety checks, all passed</h3>
+<ul class="check">
+<li>Exactly 5,000 rows, one per test tender, no duplicates</li>
+<li>Columns exactly <code>record_id, predicted_value</code></li>
+<li>No negative, blank or infinite values; two decimals each</li>
+<li>Reported scores recalculated independently and matched</li>
+<li>A fresh Python 3.11 setup built only from <code>requirements.txt</code> reproduces the same file</li>
+<li>Repeated runs agree; any differences are far below one cent</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band alt" id="mae"><div class="wrap two">
+<div>
+<span class="tag">Side question</span>
+<h2>Can the average euro miss (MAE) go lower?</h2>
+<p>MAE is reported but not graded. It is dominated by a handful of expensive contracts: in the practice exam, just 17 contracts above EUR 10M cause a quarter of all the euro error.</p>
+<p>Five ideas were tested on the same practice exam: averaging models, tuning extra trees, scaling all guesses up, and training directly on euros. None lowered MAE meaningfully (the best gain was 0.4%, which made RMSLE worse). The current model already aims at the typical price, which is what minimises the average miss.</p>
+<p>What would really help is better information on big projects, such as the buyer's own cost estimate or the project description. That belongs in the business case under "improvements before real-world use".</p>
+</div>
+<div class="panel">
+<div class="row" style="font-size:13px;color:var(--mute)"><span>Award size</span><span>Share of the total euro error</span><span class="v">Share</span></div>
+<div class="rows" id="mae-share" style="margin-top:8px"></div>
+<p class="note" style="margin-top:12px">Extra trees on the 2,096 practice-exam tenders.</p>
+</div>
+</div></section>
+
+<section class="band" id="words"><div class="wrap">
+<h2>Key words in plain terms</h2>
+<dl class="gl">
+<div><dt>RMSLE</dt><dd>The graded error. Compares guesses and answers on a log scale, so it judges ratios ("twice too high"), not euros. 0 is perfect.</dd></div>
+<div><dt>MAE</dt><dd>Average miss in euros. Easy to read, but a few huge contracts dominate it.</dd></div>
+<div><dt>Log scale</dt><dd>A "times 10" ruler: EUR 10k, 100k, 1M are evenly spaced, so small and huge contracts both stay visible.</dd></div>
+<div><dt>Leakage</dt><dd>Any way answers sneak into training. Avoided by the date split, keeping procedures together, and freezing the translator.</dd></div>
+<div><dt>Procedure</dt><dd>One purchasing process. It can contain several lots, each a row of data.</dd></div>
+<div><dt>Baseline</dt><dd>The dumbest sensible guess. A model is only worth something if it clearly beats it.</dd></div>
+</dl>
+</div></section>
+
+<section class="band alt" id="status"><div class="wrap two">
+<div>
+<h2>Done so far</h2>
+<ul class="check">
+<li>Step 1: <code>quality_report.json</code>, tables and charts</li>
+<li>Step 2: translator with 13 new clues, leakage tested</li>
+<li>Step 3: <code>validation_metrics.json</code>, model chosen</li>
+<li>Step 4: <code>predictions.csv</code>, rounded to cents</li>
+<li>README sections for steps 1 to 3</li>
+</ul>
+</div>
+<div>
+<h2>Still to do</h2>
+<ul class="check todo">
+<li>Business case PDF, two pages, questions A to D</li>
+<li>README: name, student ID, generative-AI disclosure</li>
+<li>Pack the seven files into <code>lastname_firstname_mis_ex2.zip</code></li>
+<li>Submit on Stud.IP by 9 December 2026, 23:59 CET</li>
+</ul>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap">Figures come from the supplied Exercise 2 data and the solution's own outputs. Results on this synthetic teaching data do not show real-world forecasting accuracy.</div></footer>
+
+<script>
+{
+const hist={edges:[0,0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.25,2.5,2.75,3,3.25,3.5,3.75,4,4.25,4.5,4.75,5,5.25,5.5,5.75,6,6.25,6.5,6.75,7,7.25,7.5,7.75,8,8.25,8.5,8.75,9],counts:[274,6,3,1,5,8,9,15,54,21,24,20,15,9,19,33,130,329,729,1152,1567,1679,1601,1302,759,475,304,138,47,24,12,3,3,2,2,1]};
+const months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov"];
+const fitM=[989,1208,1404,1265,1372,1188,1214,39,0,0,0];
+const valM=[0,0,0,0,0,0,0,938,803,329,26];
+const models=[["Median baseline",2.6086,662633,"base"],["Ridge regression",0.5683,194664,""],["Random forest",0.3669,135316,""],["Extra trees (chosen)",0.3636,133041,"hot"],["Gradient boosting",0.3884,158246,""]];
+const share=[["up to EUR 100k",0.016],["EUR 100k-1M",0.231],["EUR 1M-10M",0.508],["above EUR 10M",0.245]];
+const fmt=n=>n.toLocaleString("en-US");
+
+document.getElementById("models").innerHTML=models.map(m=>`<div class="row ${m[3]}"><span>${m[0]}</span><span class="bar"><i style="width:${(m[1]/2.7*100).toFixed(1)}%"></i></span><span class="v">${m[1].toFixed(3)}</span></div>`).join("");
+document.getElementById("maetab").innerHTML=models.map(m=>`<tr><td>${m[0]}</td><td class="n">EUR ${fmt(m[2])}</td></tr>`).join("");
+document.getElementById("mae-share").innerHTML=share.map((s,i)=>`<div class="row ${i===3?"hot":""}"><span>${s[0]}</span><span class="bar"><i style="width:${(s[1]/0.55*100).toFixed(1)}%"></i></span><span class="v">${Math.round(s[1]*100)}%</span></div>`).join("");
+
+const max=3.0;
+const zones=[[0,0.8,"var(--yel)","full marks"],[0.8,2.62,"color-mix(in srgb,var(--yel) 35%,transparent)","partial"],[2.62,max,"color-mix(in srgb,var(--red) 30%,transparent)","fail"]];
+const sc=document.getElementById("scale");
+sc.innerHTML=zones.map(z=>`<div style="width:${((z[1]-z[0])/max*100).toFixed(2)}%;background:${z[2]};display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--ink)">${z[3]}</div>`).join("")+
+`<span class="mk" style="left:${(0.3636/max*100).toFixed(2)}%">ours 0.364</span><span class="mk" style="left:${(2.6086/max*100).toFixed(2)}%;color:var(--red)">baseline 2.61</span>`;
+document.getElementById("ticks").innerHTML=[0,0.8,1.5,2.62,3].map(t=>`<span style="left:${(t/max*100).toFixed(2)}%">${t}</span>`).join("");
+
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const hs=document.getElementById("hist");
+const drawHist=()=>{
+  const W=hs.clientWidth,H=hs.clientHeight;if(!W||!H)return;
+  const L=44,R=12,T=26,B=40,pw=W-L-R,ph=H-T-B,cmax=1800;
+  const x=v=>L+v/9*pw,y=c=>T+ph-c/cmax*ph;
+  let s="";
+  [0,500,1000,1500].forEach(c=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(c)}" y2="${y(c)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y(c)+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".7">${fmt(c)}</text>`});
+  hist.counts.forEach((c,i)=>{const x0=x(hist.edges[i])+1,w=Math.max(1,pw/36-2);s+=`<rect x="${x0}" y="${y(c)}" width="${w}" height="${T+ph-y(c)}" fill="${i===0?"var(--red)":"var(--dark)"}"/>`});
+  const labs=W<520?[[0,"1"],[3,"1k"],[6,"1M"],[9,"1B"]]:[[0,"1"],[1,"10"],[2,"100"],[3,"1k"],[4,"10k"],[5,"100k"],[6,"1M"],[7,"10M"],[8,"100M"],[9,"1B"]];
+  labs.forEach(l=>{s+=`<text x="${x(l[0])}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="currentColor">${l[1]}</text>`});
+  s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle" font-size="12" fill="currentColor" fill-opacity=".7">award price, EUR (each step is 10 times larger)</text>`;
+  const mx=x(Math.log10(246580));
+  s+=`<line x1="${mx}" x2="${mx}" y1="${T-6}" y2="${T+ph}" stroke="currentColor" stroke-dasharray="4 3"/><text x="${mx+6}" y="${T+4}" font-size="12" fill="currentColor">median EUR 246,580</text>`;
+  s+=`<text x="${x(0)+8}" y="${y(274)-8}" font-size="12" font-weight="600" fill="var(--red)">EUR 1 placeholders: 272</text>`;
+  hs.innerHTML=s;
+};
+const roH=new ResizeObserver(drawHist);roH.observe(hs);
+
+const sp=document.getElementById("split");
+const drawSplit=()=>{
+  const W=sp.clientWidth,H=sp.clientHeight;if(!W||!H)return;
+  const L=44,R=10,T=34,B=30,pw=W-L-R,ph=H-T-B,cmax=1500,n=months.length,bw=pw/n;
+  const y=c=>T+ph-c/cmax*ph;
+  let s="";
+  [0,500,1000,1500].forEach(c=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(c)}" y2="${y(c)}" stroke="currentColor" stroke-opacity=".12"/><text x="${L-6}" y="${y(c)+4}" text-anchor="end" font-size="12" fill="currentColor" fill-opacity=".7">${fmt(c)}</text>`});
+  months.forEach((m,i)=>{
+    const x0=L+i*bw+bw*0.15,w=bw*0.7;
+    const f=fitM[i],v=valM[i];
+    if(f)s+=`<rect x="${x0}" y="${y(f)}" width="${w}" height="${T+ph-y(f)}" fill="var(--dark)"/>`;
+    if(v)s+=`<rect x="${x0}" y="${y(f+v)}" width="${w}" height="${y(f)-y(f+v)}" fill="#ffc21a"/>`;
+    if(W>=420||i%2===0)s+=`<text x="${x0+w/2}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="currentColor">${m}</text>`;
+  });
+  const cx=L+7*bw;
+  s+=`<line x1="${cx}" x2="${cx}" y1="${T-10}" y2="${T+ph}" stroke="var(--red)" stroke-width="2"/>`;
+  s+=`<text x="${cx-8}" y="${T-14}" text-anchor="end" font-size="13" font-weight="600" fill="currentColor">study set 8,679</text>`;
+  s+=`<text x="${cx+8}" y="${T-14}" font-size="13" font-weight="600" fill="currentColor">exam 2,096</text>`;
+  sp.innerHTML=s;
+};
+const roS=new ResizeObserver(drawSplit);roS.observe(sp);
+}
+</script>
+</body>
+</html>

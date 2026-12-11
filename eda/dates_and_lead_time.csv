@@ -1,0 +1,7 @@
+check,value
+train publication range,2025-01-02 .. 2025-11-28
+test publication range,2025-01-09 .. 2026-09-18
+lead time missing,114
+lead time < 0 days,24
+lead time median days,32.0
+lead time min / max days,-64 / 90

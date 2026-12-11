@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Business Case - Exercise 2</title>
+<style>
+@page{size:A4;margin:13mm 15mm 12mm 15mm}
+*{box-sizing:border-box}
+body{margin:0;font:9.4pt/1.38 "DejaVu Sans","Liberation Sans",Arial,sans-serif;color:#17181b}
+h1{font-size:15pt;line-height:1.15;margin:0 0 2pt}
+.meta{font-size:8.4pt;color:#555;margin:0 0 6pt;border-bottom:2.5pt solid #ffc21a;padding-bottom:4pt}
+h2{font-size:10.6pt;margin:8pt 0 3pt;padding:2pt 6pt;background:#141414;color:#fff;display:block}
+h2 b{color:#ffc21a;margin-right:4pt}
+p{margin:0 0 4pt;text-align:justify;hyphens:auto}
+ul{margin:0 0 4pt;padding-left:13pt}
+li{margin:0 0 1.5pt}
+table{border-collapse:collapse;width:100%;font-size:8.4pt;margin:2pt 0 5pt}
+th,td{border-bottom:.6pt solid #ccc;padding:2pt 4pt;text-align:left;vertical-align:top}
+th{background:#f3f1ec;font-weight:bold}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.total td{font-weight:bold;border-top:1pt solid #141414}
+.two{display:grid;grid-template-columns:1fr 64mm;gap:5mm;align-items:start}
+figure{margin:0}
+figure img{width:100%;display:block}
+figcaption{font-size:7.6pt;color:#444;line-height:1.3;margin-top:1pt}
+.key{background:#fff4cc;border-left:3pt solid #ffc21a;padding:3pt 6pt;margin:3pt 0 5pt}
+.small{font-size:7.8pt;color:#444}
+.pb{break-before:page}
+</style>
+</head>
+<body>
+
+<h1>Business case: predicting awarded values of public construction contracts</h1>
+<p class="meta">Exercise 2, AI &amp; Computational MIS, University of Bremen, 2026 · Author: Royson Kenute Menezes (6582769) · Model: extra trees on log(1 + award value), validated on a chronological, procedure-grouped split (8,679 fitting / 2,096 validation rows)</p>
+
+<h2><b>1</b>Target Users and Decisions</h2>
+<p><b>Users and procurement context.</b> Cost estimators and procurement officers of German public contracting authorities that tender construction works (CPV 45): municipal building departments and procurement offices (Vergabestellen), state building authorities (Staatliche Bauämter, Landesbetriebe) and federal road and waterway agencies, the buyer types behind the 10,775 training awards. A secondary user is internal audit (Rechnungsprüfung), screening finished awards that deviate strongly from comparable contracts.</p>
+<p><b>Decision supported.</b> Before a tender is published: <b>is the planned budget for this lot plausible, or must the cost estimate go back for a second review?</b> The estimate fixes the budget and, under § 3 VgV, decides which procedure and publication regime apply. A budget set too low leads to bids above budget and, at worst, re-tendering; one set too high ties up funds needed elsewhere.</p>
+<p><b>Workflow.</b> (1) The planner prepares the cost estimate as usual. (2) The officer enters the draft tender's attributes (work type, region, lots, duration, requirements, deadline) and receives a predicted award value. (3) If estimate and prediction differ by more than a factor of 1.5, a documented second review is mandatory; otherwise the estimate passes with the prediction attached. (4) The officer sets the budget and procedure and records the reasons in the procurement file (Vergabevermerk).</p>
+<p><b>Prediction vs. decision.</b> The model only <i>predicts</i> what comparable contracts were awarded for in the past; it knows nothing about the site, quantities or current market. The <i>decisions</i> (budget, procedure, and later the award to the most economically advantageous bid) stay with accountable officers under procurement law. A large deviation is a reason to look again, not proof of an error or, in audit, of an overpriced contract.</p>
+
+<h2><b>2</b>Quantified Economic Value: one scenario</h2>
+<p>Scenario: the central procurement office of a mid-sized city. <b>All inputs are illustrative assumptions</b>, not measured values; only the flag rate comes from this model's validation results.</p>
+<table>
+<thead><tr><th>Assumption / item</th><th>Basis</th><th class="n">EUR per year</th></tr></thead>
+<tbody>
+<tr><td>120 construction lots per year, average estimated value EUR 1.0 M</td><td>assumption; training mean EUR 1.04 M</td><td class="n">volume 120 M</td></tr>
+<tr><td>5% of tenders (6 per year) cancelled and re-tendered today because the budget was implausible</td><td>assumption</td><td class="n"></td></tr>
+<tr><td>The mandatory second review prevents one third of these: 2 re-tenders avoided</td><td>assumption</td><td class="n"></td></tr>
+<tr><td>Cost per re-tender: 60 staff hours × EUR 70 = 4,200, plus 3 months delay at 4% annual construction price increase = 1% of EUR 1.0 M = 10,000; together EUR 14,200</td><td>assumptions</td><td class="n">+28,400</td></tr>
+<tr><td>Faster routine plausibility checks: 1.5 staff hours saved per lot (120 × 1.5 h × EUR 70)</td><td>assumption</td><td class="n">+12,600</td></tr>
+<tr><td>Extra reviews of flagged lots: about 6% of lots flagged by model error alone (7 lots × 4 h × EUR 70)</td><td>validation: 94.4% of real awards within a factor of 1.5</td><td class="n">−2,000</td></tr>
+<tr><td>Set-up EUR 25,000 spread over 5 years, plus EUR 10,000 per year for operation and data updates</td><td>assumption</td><td class="n">−15,000</td></tr>
+<tr class="total"><td colspan="2">Net benefit per year</td><td class="n">≈ +24,000</td></tr>
+</tbody>
+</table>
+<p><b>Sensitivity.</b> The result depends almost entirely on avoided re-tenders. With one avoided re-tender the net benefit falls to about EUR 9,800 per year; with none it is about −EUR 4,400. Break-even needs roughly one avoided re-tender every three years. Even the base case is only 0.02% of the EUR 120 M tender volume, so the value lies in fewer failed procedures and faster checks, not in lower contract prices. The flag rate of 6% assumes accuracy like this teaching data; with only genuine tender fields (see Section 3) far more lots would be flagged, review costs would rise sharply, and the case would turn negative.</p>
+
+<h2 class="pb"><b>3</b>Reliability and Limitations</h2>
+<div class="two">
+<div>
+<p><b>Validation results.</b> On the 2,096 later-published validation awards (procedures not seen in fitting) the selected extra-trees model reaches an <b>RMSLE of 0.364</b>, against 2.609 for the median baseline, and an <b>MAE of EUR 133,041</b> against EUR 662,633. Random forest (0.367) and gradient boosting (0.388) perform almost identically, and ridge regression reaches 0.568; the ranking is stable across model families.</p>
+<table>
+<thead><tr><th>Validation awards above EUR 1,000 (n = 2,002)</th><th class="n">Share</th></tr></thead>
+<tbody>
+<tr><td>Prediction within ±25% of the actual value (ratio 0.8 to 1.25)</td><td class="n">73.5%</td></tr>
+<tr><td>Within a factor of 1.5</td><td class="n">94.4%</td></tr>
+<tr><td>Within a factor of 2</td><td class="n">99.7%</td></tr>
+<tr><td>Median absolute percentage error</td><td class="n">13.0%</td></tr>
+</tbody>
+</table>
+</div>
+<figure>
+<img src="fig_pred_vs_actual.png" alt="Predicted versus actual award values on the validation set, log scales">
+<figcaption>Predicted vs. actual award on the 2,096 validation rows (log scales). Regular awards lie in a narrow band; awards of EUR 1,000 or less (red) are recognised as tiny but their exact value is not.</figcaption>
+</figure>
+</div>
+<p><b>Uncertainty.</b> The model gives a point estimate with no range. As a rough guide, a typical prediction is off by a factor of about 1.44 (e<sup>0.364</sup>), and one in four regular awards misses by more than 25%. A user should read a prediction of EUR 500k as "roughly EUR 400k to 600k" at best, not as a precise number.</p>
+<p><b>Bias.</b> Over all regular awards the median prediction-to-actual ratio is 1.01, and across buyer types (city, district, state, federal, health, education) the median error stays within ±3%. However, errors depend on size: awards of EUR 1k to 100k are over-predicted by a median 6.5%, while the 17 validation awards above EUR 10 M are under-predicted by a median 22%. Tree models cannot predict beyond the largest values they have seen, so the most expensive projects, where a wrong budget hurts most, are the least reliable.</p>
+<p><b>Outliers.</b> 272 training awards are exactly EUR 1 and look like placeholder values. All of them were kept. The model recognises the pattern (all 94 validation awards of EUR 1,000 or less were predicted at EUR 1,000 or less), but their exact amounts are essentially noise: RMSLE is 1.41 on these awards and 0.21 on all others. In euros the picture is reversed: the 17 awards above EUR 10 M cause 25% of the total MAE. RMSLE and MAE therefore judge the model on different, small groups of contracts.</p>
+<div class="key"><b>Synthetic-data limitation.</b> The company-requirement fields (minimum turnover, employees, company age, ISO certificates, duration, lots) behave like the synthetic teaching features that the assignment discloses as generated from the target value: minimum turnover alone has a rank correlation of 0.97 with the award. When these fields are neutralised and the same model is trained only on genuine tender information (work type, region, buyer, procedure, dates), validation RMSLE rises from 0.364 to <b>2.41</b>, barely better than the baseline (2.61), and only 37% of regular awards fall within a factor of 2. Almost all of the measured accuracy therefore comes from the synthetic fields. In real procurement a minimum-turnover requirement is itself derived from the buyer's own estimate (EU Directive 2014/24/EU, Art. 58(3), caps it at twice the estimated value), so using it to check that estimate would be circular. Further limits: one year of data, Germany only, CPV 45 only, EUR only; validation covers August to November 2025, not the 2026 test period; and the target is the reported award value, not the final audited cost. These results show that the pipeline works, not that the model is ready for real budget decisions.</div>
+
+<h2><b>4</b>Future Improvements: two steps needed before real-world use</h2>
+<p><b>1. Replace the synthetic inputs with genuine pre-award information, and re-validate on a later year.</b> Collect the buyer's own estimated value where it is published, lot titles and descriptions (multilingual text features), bill-of-quantities items, and planned quantities; adjust all values to one price level with the official construction price index (Destatis Baupreisindex); use several years of TED data and validate by training on earlier years and testing on a complete later year. Only performance measured this way, without target-generated features, would support the scenario in Section 2.</p>
+<p><b>2. Clean the target and show uncertainty instead of a single number.</b> Separate placeholder, unit-price and framework awards from regular contract values (using award status, framework type and plausibility rules agreed with procurement staff) and model them separately, so that EUR 1 entries do not distort the predictions. Report a prediction interval, for example with quantile regression forests or conformal prediction, so the officer sees a range and its coverage. Then run a monitored pilot with human review: track how flags compare with the final invoiced cost and retrain when prices drift.</p>
+
+</body>
+</html>

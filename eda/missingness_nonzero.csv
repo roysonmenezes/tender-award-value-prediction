@@ -1,0 +1,4 @@
+column,train_missing,test_missing,train_rate,test_rate
+nuts_code,2086,867,0.19359628770301623,0.1734
+procurement_method,1,1,9.280742459396752e-05,0.0002
+tender_deadline,114,130,0.010580046403712297,0.026

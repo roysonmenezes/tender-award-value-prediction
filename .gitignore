@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# OS / editor junk
+.DS_Store
+__MACOSX/
+._*
+Thumbs.db
+.vscode/
+.idea/
+
+# Course-provided materials (not redistributed; place locally to reproduce)
+data/*.csv
+docs/
+
+# Build artifacts (submission zip)
+dist/
+*.zip

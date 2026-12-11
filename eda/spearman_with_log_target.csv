@@ -1,0 +1,13 @@
+feature,spearman_rho
+minimum_annual_turnover_eur,0.9693861048709783
+minimum_employees,0.8826516949802997
+planned_contract_duration_days,0.8741833655151307
+requires_iso_27001,0.8065677008644493
+requires_iso_50001,0.78244630663052
+requires_iso_45001,0.7250164543738322
+requires_iso_14001,0.4925508160122659
+minimum_company_age_years,0.46947026357620925
+number_of_lots,0.4585693689441047
+requires_iso_9001,0.3337489650577718
+two_seater_company_cars,-0.007689917762302222
+lead_time_days,-0.031207161325524944
