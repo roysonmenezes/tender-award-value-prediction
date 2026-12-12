@@ -9,19 +9,41 @@
 ```
 solution.py              # full pipeline: quality report, EDA, features, validation, prediction
 requirements.txt         # pinned dependencies (Python 3.11)
-quality_report.json      # data quality report (generated)
 validation_metrics.json  # model comparison on the validation split (generated)
 predictions.csv          # test-set predictions (generated)
 business_case.pdf        # two-page business case
 business_case/           # HTML source and figure for the business case
 eda/                     # exploratory tables and figures (generated)
 explainer/index.html     # plain-language visual explainer of the project
-data/                    # course data (CSV files not included in this repository)
+app.py                   # Streamlit web UI (single prediction, CSV batch, model overview)
+train_model.py           # trains the selected model once and saves it to model/
+model/                   # saved model + form metadata used by app.py (generated)
 ```
 
-The course-provided CSV files (`tenders_train.csv`, `awards_train.csv`,
-`tenders_test.csv`) are not redistributed here. Place them in `data/` to
-reproduce the results; `data/data_dictionary.md` describes the fields.
+The course-provided data (`tenders_train.csv`, `awards_train.csv`,
+`tenders_test.csv` and their data dictionary) is not redistributed here, and
+neither is `quality_report.json`, which is generated from it. To reproduce the
+results, place the course files in a local `data/` folder and run the commands
+below.
+
+## Web app
+
+A small Streamlit UI (`app.py`) serves the selected extra-trees model:
+
+- **Single tender:** enter the notice details in a form and get the predicted
+  award value plus a 10th-90th percentile range across the ensemble's trees.
+- **Batch:** upload a CSV in the `tenders_test.csv` format and download
+  predictions.
+- **About the model:** validation results and the main drivers.
+
+```bash
+pip install -r requirements.txt
+python train_model.py          # once: writes model/model.joblib (~54 MB) and model/metadata.json
+streamlit run app.py
+```
+
+The saved model is the same refit-on-all-training-rows model as
+`train_and_predict`; it reproduces `predictions.csv` exactly.
 
 ## Reproducing the solution
 

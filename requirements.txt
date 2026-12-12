@@ -5,3 +5,6 @@ scikit-learn==1.9.1
 # Only needed for the optional exploratory outputs, not for train_and_predict.
 matplotlib==3.11.2
 tabulate==0.10.0
+# Only needed for the web app (app.py).
+streamlit==1.68.0
+joblib==1.6.0

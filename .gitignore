@@ -15,8 +15,11 @@ Thumbs.db
 .idea/
 
 # Course-provided materials (not redistributed; place locally to reproduce)
-data/*.csv
+data/
 docs/
+
+# Generated from the course data; reproduce locally with solution.py --quality-report
+quality_report.json
 
 # Build artifacts (submission zip)
 dist/

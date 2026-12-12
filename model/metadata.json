@@ -1,0 +1,60 @@
+{
+  "model": "extra_trees",
+  "training_rows": 10775,
+  "sklearn_version": "1.9.1",
+  "options": {
+    "procurement_method": [
+      "open",
+      "selective"
+    ],
+    "procedure_type": [
+      "open",
+      "neg-w-call",
+      "restricted",
+      "oth-single"
+    ],
+    "contract_category": [
+      "works",
+      "services"
+    ],
+    "framework_types": [
+      "none",
+      "fa-wo-rc|none",
+      "fa-w-rc|none",
+      "fa-mix|none"
+    ],
+    "cpv_group": [
+      "450",
+      "451",
+      "452",
+      "453",
+      "454",
+      "455"
+    ],
+    "nuts_region": [
+      "DE1",
+      "DE2",
+      "DE3",
+      "DE4",
+      "DE5",
+      "DE6",
+      "DE7",
+      "DE8",
+      "DE9",
+      "DEA",
+      "DEB",
+      "DEC",
+      "DED",
+      "DEE",
+      "DEF",
+      "DEG"
+    ]
+  },
+  "medians": {
+    "number_of_lots": 1.0,
+    "minimum_employees": 20.0,
+    "minimum_annual_turnover_eur": 1170000.0,
+    "minimum_company_age_years": 4.0,
+    "planned_contract_duration_days": 153.0
+  }
+}
