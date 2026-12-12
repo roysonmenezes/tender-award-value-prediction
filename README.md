@@ -1,11 +1,7 @@
 # Exercise 2 submission : Kenute Menezes, Royson
 
 
-## Student information
 
-- Name: Royson Kenute Menezes
-- Student identifier (as required by the course): 6582769
-- Python version: 3.11.18
 
 
 ## Repository layout
